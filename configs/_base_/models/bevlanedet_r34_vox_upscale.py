@@ -4,7 +4,8 @@ with read_base():
     from ..commons import *
 
 model = dict(
-    type="BEVLaneDetVoxUpscaled",
+    # type="BEVLaneDetVoxUpscaled",
+    type="BEVLaneDetVoxUpscaledCenterness",
     # init_cfg=dict(type='Pretrained', checkpoint='path/to/bevlanedet_checkpoint.pth'),
     init_cfg=[
         dict(type='Kaiming', layer=['Conv2d', 'Linear'], mode='fan_out', nonlinearity='relu'),     # this also applies to FCTransform_ (the orig impl. does not apply it to this module)

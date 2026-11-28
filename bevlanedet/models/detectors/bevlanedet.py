@@ -930,154 +930,348 @@ class BEVLaneDetVoxUpscaledCenterness(BEVLaneDetVoxUpscaled):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         
-        weights = self.get_radial_bev_weights(
+        weights = self.get_bev_centerness_weights(
             height=200,
             width=48,
             x_min=-12.0,
             y_min=3.0,
-            res=0.5,
-            alpha=0.5
+            res=0.5
         )
         
         self.register_buffer(
-            'bev_distance_weights',
+            'bev_centerness_weights',
             weights,
             persistent=True
         )
     
-    def get_radial_bev_weights(self, height, width, x_min, y_min, res, alpha):
-        
+    def get_bev_centerness_weights(
+        self,
+        height,
+        width,
+        x_min,
+        y_min,
+        res,
+        x_center=0.0,
+        y_center=0.0,
+        save_dir="data"
+    ):
         H, W = height, width
+
         x = x_min + (torch.arange(W) + 0.5) * res
         y = y_min + (torch.arange(H) + 0.5) * res
-        
+
         yy, xx = torch.meshgrid(y, x, indexing='ij')
-        
-        distance = torch.sqrt(xx.square() + yy.square())
-        
-        max_distance = math.sqrt(
-            max(abs(x_min), abs(x_min + width * res)) ** 2
-            + max(abs(y_min), abs(y_min + height * res)) ** 2
+
+        # euclidean distance from ego vehicle.
+        distance = torch.sqrt(
+            (xx - x_center).square()
+            + (yy - y_center).square()
         )
+
+        x_max = x_min + width * res
+        y_max = y_min + height * res
+
+        max_dx = max(
+            abs(x_min - x_center),
+            abs(x_max - x_center)
+        )
+
+        max_dy = max(
+            abs(y_min - y_center),
+            abs(y_max - y_center)
+        )
+
+        max_distance = math.sqrt(max_dx**2 + max_dy**2)
+
+        centerness = 1.0 + distance / max_distance
         
-        normalized_dist = (distance/max_distance).clamp(0, 1)
+        # -------------------------------------------------
+        # Save visualization
+        # -------------------------------------------------
+         
+        # import matplotlib.pyplot as plt
+        # import os
         
-        weights = 1.0 + alpha * torch.sqrt(normalized_dist)
-        
-        return weights.unsqueeze(0).unsqueeze(0)
+        # if save_dir is not None:
+        #     os.makedirs(save_dir, exist_ok=True)
+
+        #     distance_np = distance.cpu().numpy()
+        #     centerness_np = centerness.cpu().numpy()
+
+        #     extent = [x_min, x_max, y_min, y_max]
+
+        #     fig, axes = plt.subplots(1, 2, figsize=(14, 6))
+
+        #     # Distance map
+        #     im0 = axes[0].imshow(
+        #         distance_np,
+        #         origin='lower',
+        #         extent=extent,
+        #         aspect='auto',
+        #         cmap='viridis'
+        #     )
+        #     axes[0].scatter(
+        #         x_center, y_center,
+        #         c='red', marker='x', s=100,
+        #         label='Ego position'
+        #     )
+        #     axes[0].set_title('BEV Euclidean Distance (m)')
+        #     axes[0].set_xlabel('X (m)')
+        #     axes[0].set_ylabel('Y (m)')
+        #     axes[0].legend()
+        #     fig.colorbar(im0, ax=axes[0], label='Distance (m)')
+
+        #     # Centerness map
+        #     im1 = axes[1].imshow(
+        #         centerness_np,
+        #         origin='lower',
+        #         extent=extent,
+        #         aspect='auto',
+        #         cmap='viridis',
+        #         vmin=1.0,
+        #         vmax=2.0
+        #     )
+        #     axes[1].scatter(
+        #         x_center, y_center,
+        #         c='red', marker='x', s=100,
+        #         label='Ego position'
+        #     )
+        #     axes[1].set_title('BEV Centerness Weights')
+        #     axes[1].set_xlabel('X (m)')
+        #     axes[1].set_ylabel('Y (m)')
+        #     axes[1].legend()
+        #     fig.colorbar(im1, ax=axes[1], label='Weight')
+
+        #     plt.tight_layout()
+
+        #     plt.savefig(
+        #         os.path.join(save_dir, 'bev_distance_centerness.png'),
+        #         dpi=200,
+        #         bbox_inches='tight'
+        #     )
+
+        #     plt.close(fig)
+            
+        #     exit()
+
+        return centerness.unsqueeze(0).unsqueeze(0)
     
-    @staticmethod
-    def weighted_mean(loss_map, weight_map, eps=1e-6):
-        return (loss_map * weight_map).sum() / (weight_map.sum() + eps)
-    
+
     def loss(self, inputs, data_samples):
         losses = dict()
+
         bev_out, fv_out = self._forward(inputs)
-        
+
         pred, emb, offset_y, z = bev_out
         pred_2d, emb_2d = fv_out
-        
+
+        # ---------------------------------------------------------
+        # 1. Collect BEV ground truth
+        # ---------------------------------------------------------
+
         bev_seg_gt = torch.stack([
             sample.bev_gt.sem_seg
             for sample in data_samples
-        ])
-        
-        bev_seg_gt = bev_seg_gt.float()
-        
+        ]).float()
+
         bev_instance_gt = torch.stack([
             sample.bev_gt.instance_seg
             for sample in data_samples
         ])
-        
+
         bev_offset_gt = torch.stack([
             sample.bev_gt.y_offset_map
             for sample in data_samples
         ])
-        
+
         bev_z_gt = torch.stack([
             sample.bev_gt.z_map
             for sample in data_samples
         ])
-        
-        bev_distance_weights = self.bev_distance_weights.to(device=bev_seg_gt.device, dtype=bev_seg_gt.dtype)
-        
+
+        # ---------------------------------------------------------
+        # 2. Prepare masks and centerness weights
+        # ---------------------------------------------------------
+
         valid_mask = (bev_seg_gt != 255).float()
         positive_mask = (bev_seg_gt == 1).float()
-        
-        bev_seg_weights = 1.0 + (
-            (bev_distance_weights - 1.0) * positive_mask
-        ) * valid_mask
+
+        # Replace ignored segmentation labels with zero.
+        safe_seg_gt = torch.where(
+            valid_mask.bool(),
+            bev_seg_gt,
+            torch.zeros_like(bev_seg_gt)
+        )
+
+        # M2BEV-style distance-aware centerness.
+        # Shape: [1, 1, H, W], broadcast across the batch.
+        centerness = self.bev_centerness_weights.to(
+            device=pred.device,
+            dtype=pred.dtype
+        )
+
+        # Apply centerness to every valid pixel, not only lane pixels.
+        seg_weight_map = centerness * valid_mask
+
+        # ---------------------------------------------------------
+        # 3. BEV segmentation BCE with centerness
+        # ---------------------------------------------------------
         
         bce_map = self.loss_bce_logits(
             pred,
-            bev_seg_gt,
+            safe_seg_gt,
             reduction_override='none'
         )
-        
-        loss_seg_bce = self.weighted_mean(bce_map, bev_seg_weights)
-        loss_seg_iou = self.loss_soft_iou(torch.sigmoid(pred), bev_seg_gt)
+
+        # Weighted pixelwise BCE.
+        # Normalize by the number of valid pixels
+        loss_seg_bce = (
+            (bce_map * seg_weight_map).sum()
+            / valid_mask.sum().clamp_min(1.0)
+        )
+
+        # ---------------------------------------------------------
+        # 4. BEV segmentation Soft IoU with centerness
+        # ---------------------------------------------------------
+
+        prob = torch.sigmoid(pred)
+
+        intersection = (
+            seg_weight_map * prob * safe_seg_gt
+        ).sum(dim=(1, 2, 3))
+
+        union = (
+            seg_weight_map * (
+                prob + safe_seg_gt - prob * safe_seg_gt
+            )
+        ).sum(dim=(1, 2, 3))
+
+        eps = 1e-6
+
+        iou = (intersection + eps) / (union + eps)
+
+        loss_seg_iou = (1.0 - iou).mean()
+
+        # Combined BEV segmentation loss.
         loss_seg = loss_seg_bce + loss_seg_iou
-        # loss_seg = self.loss_bce_logits(pred, bev_seg_gt) + self.loss_soft_iou(torch.sigmoid(pred), bev_seg_gt)
-        
-        loss_emb = self.loss_push_pull(emb, bev_instance_gt)
-        
-        offset_weights = (
-            bev_seg_weights * positive_mask
-        ).squeeze(1)
-        
-        offset_map = self.loss_bce_logits_offset(
+
+        # ---------------------------------------------------------
+        # 5. BEV instance embedding loss (original implementation)
+        # ---------------------------------------------------------
+
+        loss_emb = self.loss_push_pull(
+            emb,
+            bev_instance_gt
+        )
+
+        # ---------------------------------------------------------
+        # 6. BEV offset loss (restore original implementation)
+        # ---------------------------------------------------------
+        positive_mask_2d = positive_mask.squeeze(1).to(
+            device=pred.device,
+            dtype=pred.dtype
+        )
+
+        regression_weight = (
+            positive_mask_2d * centerness.squeeze(1)
+        )
+
+        offset_loss_map = self.loss_bce_logits_offset(
             offset_y.squeeze(1),
             bev_offset_gt.squeeze(1),
             reduction_override='none'
         )
-        
-        loss_offset = self.weighted_mean(offset_map, offset_weights).unsqueeze(0)
-        # loss_offset = self.loss_bce_logits_offset(offset_y.squeeze(1), bev_offset_gt.squeeze(1), weight=bev_seg_gt.squeeze(1)).unsqueeze(0)
 
-        z_weights = bev_distance_weights * positive_mask
-        
-        z_map = self.loss_mse(
-            z,
+        loss_offset = (
+            offset_loss_map * regression_weight
+        ).mean().unsqueeze(0)
+
+        # ---------------------------------------------------------
+        # 7. BEV height loss (restore original implementation)
+        # ---------------------------------------------------------
+
+        safe_z_gt = torch.where(
+            valid_mask.bool(),
             bev_z_gt,
+            torch.zeros_like(bev_z_gt)
+        )
+
+        z_pred_masked = safe_seg_gt * z
+
+        z_loss_map = self.loss_mse(
+            z_pred_masked.squeeze(1),
+            safe_z_gt.squeeze(1),
             reduction_override='none'
         )
-        loss_z = self.weighted_mean(z_map, z_weights).unsqueeze(0)
-        # loss_z = self.loss_mse(bev_seg_gt * z, bev_z_gt).unsqueeze(0)
-        
-        # print("pred:", pred.shape)
-        # print("bev_seg_gt:", bev_seg_gt.shape)
-        # print("bce_map:", bce_map.shape)
-        # print("bev_seg_weights:", bev_seg_weights.shape)
 
-        # print("offset_map:", offset_map.shape)
-        # print("offset_weights:", offset_weights.shape)
+        z_weight = (
+            centerness * valid_mask
+        ).squeeze(1)
 
-        # print("z_map:", z_map.shape)
-        # print("z_weights:", z_weights.shape)
-        # print("="*64)
+        loss_z = (
+            z_loss_map * z_weight
+        ).mean().unsqueeze(0)
         
-        loss_total = (self.bev_loss_seg_weight * loss_seg + self.bev_loss_embed_weight * loss_emb).unsqueeze(0)
-        loss_offset = self.bev_loss_offset_weight * loss_offset
-        loss_z = self.bev_loss_z_weight * loss_z
-        
+        # ---------------------------------------------------------
+        # 8. Combine BEV losses using original loss weights
+        # ---------------------------------------------------------
+
+        loss_total = (
+            self.bev_loss_seg_weight * loss_seg
+            + self.bev_loss_embed_weight * loss_emb
+        ).unsqueeze(0)
+
+        loss_offset = (
+            self.bev_loss_offset_weight * loss_offset
+        )
+
+        loss_z = (
+            self.bev_loss_z_weight * loss_z
+        )
+
+        # ---------------------------------------------------------
+        # 9. Front-view ground truth
+        # ---------------------------------------------------------
+
         fv_seg_gt = torch.stack([
             sample.image_gt_segment.sem_seg
             for sample in data_samples
         ])
-        
+
         fv_instance_gt = torch.stack([
             sample.image_gt_instance.instance_seg
             for sample in data_samples
         ])
-        
-        loss_seg_2d = self.loss_bce_logits(pred_2d, fv_seg_gt) + self.loss_soft_iou(torch.sigmoid(pred_2d), fv_seg_gt)
-        loss_emb_2d = self.loss_push_pull(emb_2d, fv_instance_gt)
-        loss_total_2d = self.fv_loss_seg_weight * loss_seg_2d + self.fv_loss_embed_weight * loss_emb_2d
-        loss_total_2d = loss_total_2d.unsqueeze(0)
-        
+
+        # ---------------------------------------------------------
+        # 10. Front-view losses
+        # ---------------------------------------------------------
+
+        loss_seg_2d = (
+            self.loss_bce_logits(pred_2d, fv_seg_gt)
+            + self.loss_soft_iou(
+                torch.sigmoid(pred_2d),
+                fv_seg_gt
+            )
+        )
+
+        loss_emb_2d = self.loss_push_pull(
+            emb_2d,
+            fv_instance_gt
+        )
+
+        loss_total_2d = (
+            self.fv_loss_seg_weight * loss_seg_2d
+            + self.fv_loss_embed_weight * loss_emb_2d
+        ).unsqueeze(0)
+
+        # ---------------------------------------------------------
+        # 11. Return losses
+        # ---------------------------------------------------------
+
         losses['loss_total_bev'] = loss_total
         losses['loss_total_fv'] = loss_total_2d
         losses['loss_offset_bev'] = loss_offset
         losses['loss_z_bev'] = loss_z
-        
+
         return losses
