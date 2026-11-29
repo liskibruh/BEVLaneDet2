@@ -75,17 +75,13 @@ class HeightBranch(BaseModule):
 @MODELS.register_module()
 class ResNet_HeightAware(ResNet):
     def __init__(self, 
-                 feat_in_channels, 
                  height_in_channels, 
                  height_out_channels, 
                  height_hidden_channels=128, 
                  height_aware=True, 
                  **kwargs):
         
-        super().__init__(
-            in_channels=feat_in_channels,
-            **kwargs,
-            )
+        super().__init__(**kwargs)
         
         self.height_aware = height_aware
         

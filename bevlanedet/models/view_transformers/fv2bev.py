@@ -371,3 +371,199 @@ class ExplicitVoxelProjectionBilinear(BaseModule):
         ).unsqueeze(1).contiguous()
 
         return voxel_feats, voxel_mask
+
+@MODELS.register_module()
+class ExplicitVoxelProjectionBilinearHeightAware(BaseModule):
+    def __init__(
+        self,
+        z_range,
+        roi_x,
+        roi_y,
+        grid_res,
+    ):
+        super().__init__()
+
+        self.z_range = z_range
+        self.roi_x = roi_x
+        self.roi_y = roi_y
+        self.grid_res = grid_res
+
+        self.num_grids_x = int(
+            (roi_x[1] - roi_x[0]) / grid_res[0]
+        )
+        self.num_grids_y = int(
+            (roi_y[1] - roi_y[0]) / grid_res[1]
+        )
+        self.num_grids_z = int(
+            (2 * z_range) / grid_res[2]
+        )
+
+        self.num_voxels = (
+            self.num_grids_x
+            * self.num_grids_y
+            * self.num_grids_z
+        )
+
+    def forward(
+        self,
+        x,
+        voxel_proj_idx,
+        voxel_valid_mask,
+        height_distribution,
+    ):
+        """
+        Args:
+            x:
+                (B, C, Hf, Wf), image feature map.
+
+            voxel_proj_idx:
+                (B, 2, N), projected feature coordinates.
+                Index 0 = u (column), index 1 = v (row).
+
+            voxel_valid_mask:
+                (B, N), True for valid projections.
+
+            height_distribution:
+                (B, Nz + 1, Hf, Wf), height probability map.
+                The additional channel is the invalid-feature bin.
+
+        Returns:
+            voxel_feats:
+                (B, C, Nx, Nz, Ny)
+
+            voxel_mask:
+                (B, 1, Nx, Nz, Ny)
+        """
+
+        B, C, Hf, Wf = x.shape
+
+        assert voxel_proj_idx.shape == (
+            B, 2, self.num_voxels
+        )
+
+        assert voxel_valid_mask.shape == (
+            B, self.num_voxels
+        )
+
+        assert height_distribution.shape == (
+            B, self.num_grids_z + 1, Hf, Wf
+        ), (
+            f"Expected height distribution shape "
+            f"{(B, self.num_grids_z + 1, Hf, Wf)}, "
+            f"got {height_distribution.shape}"
+        )
+
+        idx = voxel_proj_idx.to(
+            device=x.device,
+            dtype=torch.float32,
+        )
+
+        valid = voxel_valid_mask.to(
+            device=x.device,
+            dtype=torch.bool,
+        )
+
+        height_distribution = height_distribution.to(
+            device=x.device,
+            dtype=x.dtype,
+        )
+
+        u = idx[:, 0, :]
+        v = idx[:, 1, :]
+
+        u_norm = (2.0 * u + 1.0) / Wf - 1.0
+        v_norm = (2.0 * v + 1.0) / Hf - 1.0
+
+        sampling_grid = torch.stack(
+            [u_norm, v_norm],
+            dim=-1,
+        ).unsqueeze(1)
+
+        sampling_grid = sampling_grid.to(dtype=x.dtype)
+
+        combined = torch.cat(
+            [x, height_distribution],
+            dim=1,
+        )
+
+        sampled = nn.functional.grid_sample(
+            combined,
+            sampling_grid,
+            mode='bilinear',
+            padding_mode='zeros',
+            align_corners=False,
+        )
+
+        sampled = sampled.squeeze(2)
+        # (B, C + Nz + 1, N)
+
+        # separate the sampled image features and height probabilities.
+        gathered = sampled[:, :C, :]
+        sampled_height = sampled[:, C:, :]
+        # sampled_height: (B, Nz + 1, N)
+
+        # obtain height probs. for each voxel
+        # the voxel sequence is ordered as:
+        # (Nx, Ny, Nz), with Z varying fastest.
+        #
+        # therefore, the corresponding height indices are:
+        # 0, 1, 2, ..., Nz-1, 0, 1, 2, ..., Nz-1, ...
+
+        z_idx = torch.arange(
+            self.num_grids_z,
+            device=x.device,
+        )
+
+        z_idx = z_idx.view(1, 1, 1, self.num_grids_z)
+
+        z_idx = z_idx.expand(
+            1,
+            self.num_grids_x,
+            self.num_grids_y,
+            self.num_grids_z,
+        )
+
+        z_idx = z_idx.reshape(
+            1, 1, self.num_voxels
+        ).expand(B, -1, -1)
+
+        # select the probability corresponding to each voxel's z layer.
+        height_weights = torch.gather(
+            sampled_height,
+            dim=1,
+            index=z_idx,
+        ).squeeze(1)
+
+        # (B, N)
+        # height-aware feature weighting
+        gathered = gathered * height_weights.unsqueeze(1)
+
+        gathered = gathered * valid.unsqueeze(1).to(
+            dtype=gathered.dtype
+        )
+
+        voxel_feats = gathered.reshape(
+            B,
+            C,
+            self.num_grids_x,
+            self.num_grids_y,
+            self.num_grids_z,
+        )
+
+        # (B, C, Nx, Ny, Nz) -> (B, C, Nx, Nz, Ny)
+        voxel_feats = voxel_feats.permute(
+            0, 1, 2, 4, 3
+        ).contiguous()
+
+        voxel_mask = valid.reshape(
+            B,
+            self.num_grids_x,
+            self.num_grids_y,
+            self.num_grids_z,
+        )
+
+        voxel_mask = voxel_mask.permute(
+            0, 1, 3, 2
+        ).unsqueeze(1).contiguous()
+
+        return voxel_feats, voxel_mask

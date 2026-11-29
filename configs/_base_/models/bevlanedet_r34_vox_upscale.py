@@ -5,7 +5,8 @@ with read_base():
 
 model = dict(
     # type="BEVLaneDetVoxUpscaled",
-    type="BEVLaneDetVoxUpscaledCenterness",
+    # type="BEVLaneDetVoxUpscaledCenterness",
+    type="BEVLaneDetVoxUpscaledCenternessHeightAware",
     # init_cfg=dict(type='Pretrained', checkpoint='path/to/bevlanedet_checkpoint.pth'),
     init_cfg=[
         dict(type='Kaiming', layer=['Conv2d', 'Linear'], mode='fan_out', nonlinearity='relu'),     # this also applies to FCTransform_ (the orig impl. does not apply it to this module)
@@ -30,7 +31,7 @@ model = dict(
         init_cfg=dict(type='Pretrained', checkpoint='torchvision://resnet34'),
     ),
     view_transformer=dict(
-        type="ExplicitVoxelProjectionBilinear",
+        type="ExplicitVoxelProjectionBilinearHeightAware",
         z_range=z_range,
         roi_x=x_range,
         roi_y=y_range,

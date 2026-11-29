@@ -3,7 +3,8 @@ import math
 import torch
 from torch import nn
 from ..utils.common_modules import Residual, masked_mean_height, LearnedHeightCompression, \
-    SimpleSpatialLinear, SimpleSpatialLinear2, CBAMSpatialModule, CBAM_Block, MLPMixer
+    SimpleSpatialLinear, SimpleSpatialLinear2, CBAMSpatialModule, CBAM_Block, MLPMixer, \
+    HeightBranch
 # from ...utils.cluster import embedding_post
 # from ...evaluation.utils.post_process_utils import bev_instance2points_with_offset_z
 
@@ -829,8 +830,7 @@ class BEVLaneDetVoxUpscaled(BaseDetector):
         )
         img = img_16 + img_32
         
-        img_32_bev = self.ch_reduce(img)
-        
+        img_32_bev = self.ch_reduce(img)        
         voxel_feats, voxel_mask = self.view_transformer(img_32_bev, vox_proj_idx, vox_valid_mask)
         # B, C, Nx, Nz, Ny = voxel_feats.shape
         # bev_feats = masked_mean_height(voxel_feats, voxel_mask)
@@ -1065,9 +1065,9 @@ class BEVLaneDetVoxUpscaledCenterness(BEVLaneDetVoxUpscaled):
         pred, emb, offset_y, z = bev_out
         pred_2d, emb_2d = fv_out
 
-        # ---------------------------------------------------------
+        # ---------------------------
         # 1. Collect BEV ground truth
-        # ---------------------------------------------------------
+        # ---------------------------
 
         bev_seg_gt = torch.stack([
             sample.bev_gt.sem_seg
@@ -1089,33 +1089,29 @@ class BEVLaneDetVoxUpscaledCenterness(BEVLaneDetVoxUpscaled):
             for sample in data_samples
         ])
 
-        # ---------------------------------------------------------
+        # ---------------------------------------
         # 2. Prepare masks and centerness weights
-        # ---------------------------------------------------------
+        # ---------------------------------------
 
         valid_mask = (bev_seg_gt != 255).float()
         positive_mask = (bev_seg_gt == 1).float()
 
-        # Replace ignored segmentation labels with zero.
         safe_seg_gt = torch.where(
             valid_mask.bool(),
             bev_seg_gt,
             torch.zeros_like(bev_seg_gt)
         )
 
-        # M2BEV-style distance-aware centerness.
-        # Shape: [1, 1, H, W], broadcast across the batch.
         centerness = self.bev_centerness_weights.to(
             device=pred.device,
             dtype=pred.dtype
         )
 
-        # Apply centerness to every valid pixel, not only lane pixels.
         seg_weight_map = centerness * valid_mask
 
-        # ---------------------------------------------------------
+        # ----------------------------------------
         # 3. BEV segmentation BCE with centerness
-        # ---------------------------------------------------------
+        # ----------------------------------------
         
         bce_map = self.loss_bce_logits(
             pred,
@@ -1123,16 +1119,14 @@ class BEVLaneDetVoxUpscaledCenterness(BEVLaneDetVoxUpscaled):
             reduction_override='none'
         )
 
-        # Weighted pixelwise BCE.
-        # Normalize by the number of valid pixels
         loss_seg_bce = (
             (bce_map * seg_weight_map).sum()
             / valid_mask.sum().clamp_min(1.0)
         )
 
-        # ---------------------------------------------------------
+        # --------------------------------------------
         # 4. BEV segmentation Soft IoU with centerness
-        # ---------------------------------------------------------
+        # --------------------------------------------
 
         prob = torch.sigmoid(pred)
 
@@ -1152,21 +1146,20 @@ class BEVLaneDetVoxUpscaledCenterness(BEVLaneDetVoxUpscaled):
 
         loss_seg_iou = (1.0 - iou).mean()
 
-        # Combined BEV segmentation loss.
         loss_seg = loss_seg_bce + loss_seg_iou
 
-        # ---------------------------------------------------------
-        # 5. BEV instance embedding loss (original implementation)
-        # ---------------------------------------------------------
+        # ------------------------------
+        # 5. BEV instance embedding loss
+        # ------------------------------
 
         loss_emb = self.loss_push_pull(
             emb,
             bev_instance_gt
         )
 
-        # ---------------------------------------------------------
-        # 6. BEV offset loss (restore original implementation)
-        # ---------------------------------------------------------
+        # -------------------
+        # 6. BEV offset loss
+        # -------------------
         positive_mask_2d = positive_mask.squeeze(1).to(
             device=pred.device,
             dtype=pred.dtype
@@ -1186,9 +1179,9 @@ class BEVLaneDetVoxUpscaledCenterness(BEVLaneDetVoxUpscaled):
             offset_loss_map * regression_weight
         ).mean().unsqueeze(0)
 
-        # ---------------------------------------------------------
-        # 7. BEV height loss (restore original implementation)
-        # ---------------------------------------------------------
+        # -------------------
+        # 7. BEV height loss 
+        # -------------------
 
         safe_z_gt = torch.where(
             valid_mask.bool(),
@@ -1212,9 +1205,9 @@ class BEVLaneDetVoxUpscaledCenterness(BEVLaneDetVoxUpscaled):
             z_loss_map * z_weight
         ).mean().unsqueeze(0)
         
-        # ---------------------------------------------------------
-        # 8. Combine BEV losses using original loss weights
-        # ---------------------------------------------------------
+        # ---------------------
+        # 8. Combine BEV losses
+        # ---------------------
 
         loss_total = (
             self.bev_loss_seg_weight * loss_seg
@@ -1229,9 +1222,9 @@ class BEVLaneDetVoxUpscaledCenterness(BEVLaneDetVoxUpscaled):
             self.bev_loss_z_weight * loss_z
         )
 
-        # ---------------------------------------------------------
+        # ---------------------------
         # 9. Front-view ground truth
-        # ---------------------------------------------------------
+        # ---------------------------
 
         fv_seg_gt = torch.stack([
             sample.image_gt_segment.sem_seg
@@ -1243,9 +1236,9 @@ class BEVLaneDetVoxUpscaledCenterness(BEVLaneDetVoxUpscaled):
             for sample in data_samples
         ])
 
-        # ---------------------------------------------------------
+        # ---------------------
         # 10. Front-view losses
-        # ---------------------------------------------------------
+        # ---------------------
 
         loss_seg_2d = (
             self.loss_bce_logits(pred_2d, fv_seg_gt)
@@ -1265,9 +1258,9 @@ class BEVLaneDetVoxUpscaledCenterness(BEVLaneDetVoxUpscaled):
             + self.fv_loss_embed_weight * loss_emb_2d
         ).unsqueeze(0)
 
-        # ---------------------------------------------------------
+        # ------------------
         # 11. Return losses
-        # ---------------------------------------------------------
+        # ------------------
 
         losses['loss_total_bev'] = loss_total
         losses['loss_total_fv'] = loss_total_2d
@@ -1275,3 +1268,52 @@ class BEVLaneDetVoxUpscaledCenterness(BEVLaneDetVoxUpscaled):
         losses['loss_z_bev'] = loss_z
 
         return losses
+
+@MODELS.register_module()
+class BEVLaneDetVoxUpscaledCenternessHeightAware(BEVLaneDetVoxUpscaledCenterness):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        
+        self.height_branch = HeightBranch(in_channels=64, out_channels=28, hidden_channels=128, num_blocks=2)
+    
+    def extract_feat(self, input):
+        feat = self.backbone(input)
+        return feat
+    
+    def _forward(self, inputs):
+        img = inputs['img']
+        vox_proj_idx = inputs['voxel_proj_index']
+        vox_valid_mask = inputs['voxel_valid_mask']
+        
+        img_16, img_32 = self.extract_feat(img)
+        
+        # multiscale feature fusion
+        img_16 = self.backbone_upsample(img_16)
+        img_32 = nn.functional.interpolate(
+            img_32,
+            scale_factor=2,
+            mode='bilinear',
+            align_corners=False
+        )
+        img = img_16 + img_32
+        
+        img_32_bev = self.ch_reduce(img)
+        
+        # height distribution
+        h_dis = self.height_branch(img_32_bev)
+        
+        voxel_feats, voxel_mask = self.view_transformer(img_32_bev, vox_proj_idx, vox_valid_mask, h_dis)
+        # B, C, Nx, Nz, Ny = voxel_feats.shape
+        # bev_feats = masked_mean_height(voxel_feats, voxel_mask)
+        
+        bev_feats = self.learned_height_compressor(voxel_feats, voxel_mask)
+        
+        bev_feats = self.downscale(bev_feats)
+        
+        # bev_feats = self.spatial_relation_module(bev_feats)
+        bev_feats = self.mlp_mixer(bev_feats)
+        
+        if self.training:
+            return self.bev_lane_head(bev_feats), self.fv_lane_head(img)
+        else:
+            return self.bev_lane_head(bev_feats)

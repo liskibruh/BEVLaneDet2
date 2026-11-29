@@ -1,8 +1,9 @@
 from .models.backbones.resnet_height_aware import ResNet_HeightAware
 from .models.detectors.bevlanedet import BEVLaneDet, BEVLaneDetVox, BEVLaneDetMod, BEVLaneDetVoxOcc, BEVLaneDetVoxUpscaled, \
-    BEVLaneDetVoxUpscaledCenterness
+    BEVLaneDetVoxUpscaledCenterness, BEVLaneDetVoxUpscaledCenternessHeightAware
 from .models.detectors.bevlanedet_refined import BEVLaneDetVoxUpscaledRefined
-from .models.view_transformers.fv2bev import FCTransform_, ExplicitVoxelProjection, ExplicitVoxelProjectionBilinear, FCTransform_Mod
+from .models.view_transformers.fv2bev import FCTransform_, ExplicitVoxelProjection, ExplicitVoxelProjectionBilinear, \
+    ExplicitVoxelProjectionBilinearHeightAware, FCTransform_Mod
 from .models.data_preprocessors import CustomDataPreprocessor
 from .models.heads.bev_kps_lane_head import InstanceEmbedding, FVLaneHead, InstanceEmbeddingWithOffset, BEVLaneHead, BEVLaneHeadVoxMod
 from .models.heads.bin_occ_head import BinOccHead
@@ -16,8 +17,9 @@ from .hooks import GradientMonitorHook
 __all__ = ["BEVLaneDet", "BEVLaneDetVox", "FCTransform_", "InstanceEmbedding", "FVLaneHead",
            "InstanceEmbeddingWithOffset", "BEVLaneHead", "BEVLaneHeadVoxMod", "ApolloSimDataset", 
            "SoftIOULoss", "NDPushPullLoss", "LaneEval", "LaneEvalVis", "CustomDataPreprocessor", 
-           "ExplicitVoxelProjection", "ExplicitVoxelProjectionBilinear", "FCTransform_Mod", "BEVLaneDetMod", 
-           "ResNet_HeightAware", "BEVLaneDetVoxOcc", "BEVLaneDetVoxUpscaled", "BEVLaneDetVoxUpscaledCenterness", 
-           "BinOccHead", "InstanceEmbeddingRefined", "FVLaneHeadRefined", "InstanceEmbeddingWithOffsetRefined", 
-           "BEVLaneHeadVoxModRefined", "BEVLaneDetVoxUpscaledRefined", "FeatMapVisHook", "FeatMapVisHookCustom", 
-           "GradientMonitorHook"]
+           "ExplicitVoxelProjection", "ExplicitVoxelProjectionBilinear", "ExplicitVoxelProjectionBilinearHeightAware", 
+           "FCTransform_Mod", "BEVLaneDetMod", "ResNet_HeightAware", "BEVLaneDetVoxOcc", "BEVLaneDetVoxUpscaled", 
+           "BEVLaneDetVoxUpscaledCenterness", "BEVLaneDetVoxUpscaledCenternessHeightAware", "BinOccHead", 
+           "InstanceEmbeddingRefined", "FVLaneHeadRefined", "InstanceEmbeddingWithOffsetRefined", 
+           "BEVLaneHeadVoxModRefined", "BEVLaneDetVoxUpscaledRefined", "FeatMapVisHook", 
+           "FeatMapVisHookCustom", "GradientMonitorHook"]
