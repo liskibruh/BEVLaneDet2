@@ -16,7 +16,7 @@ model = dict(
         # std=[56.87 58.62 62.50]
         mean=[123.675, 116.288, 103.53],    # mean and std of ImageNet
         std=[58.395, 57.12, 57.375],
-        bgr_to_rgb=False,
+        bgr_to_rgb=True,
         pad_size_divisor=1
     ),
     backbone=dict(

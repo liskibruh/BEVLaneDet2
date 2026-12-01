@@ -4,9 +4,9 @@ with read_base():
     from ..commons import *
 
 model = dict(
-    # type="BEVLaneDetVoxUpscaled",
+    type="BEVLaneDetVoxUpscaled",
     # type="BEVLaneDetVoxUpscaledCenterness",
-    type="BEVLaneDetVoxUpscaledCenternessHeightAware",
+    # type="BEVLaneDetVoxUpscaledCenternessHeightAware",
     # init_cfg=dict(type='Pretrained', checkpoint='path/to/bevlanedet_checkpoint.pth'),
     init_cfg=[
         dict(type='Kaiming', layer=['Conv2d', 'Linear'], mode='fan_out', nonlinearity='relu'),     # this also applies to FCTransform_ (the orig impl. does not apply it to this module)
@@ -18,7 +18,7 @@ model = dict(
         # std=[56.87 58.62 62.50]
         mean=[123.675, 116.288, 103.53],    # mean and std of ImageNet
         std=[58.395, 57.12, 57.375],
-        bgr_to_rgb=False,
+        bgr_to_rgb=True,
         pad_size_divisor=1
     ),
     backbone=dict(
@@ -31,7 +31,8 @@ model = dict(
         init_cfg=dict(type='Pretrained', checkpoint='torchvision://resnet34'),
     ),
     view_transformer=dict(
-        type="ExplicitVoxelProjectionBilinearHeightAware",
+        type="ExplicitVoxelProjectionBilinear",
+        # type="ExplicitVoxelProjectionBilinearHeightAware",
         z_range=z_range,
         roi_x=x_range,
         roi_y=y_range,

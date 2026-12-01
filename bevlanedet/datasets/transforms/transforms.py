@@ -241,6 +241,7 @@ class GenerateLaneTargets(BaseTransform):
                 vc_height=self.vc_config.vc_height,
                 vc_pitch=self.vc_config.vc_pitch,
                 vc_im_shape=self.vc_config.vc_im_shape,
+                vc_intrinsic=self.vc_config.vc_intrinsic,
                 cam_im_shape=image.shape[:2],
                 cam_K=self.K,
                 cam_ground2cam=ground2cam
@@ -560,10 +561,11 @@ class GenerateOpenLaneTargets(BaseTransform):
                 vc_height=None,
                 vc_pitch=None,
                 vc_im_shape=self.vc_config['vc_im_shape'],
+                vc_intrinsic=self.vc_config['vc_intrinsic'],
                 cam_im_shape=image.shape[:2],
                 cam_K=cam_intrinsic,
-                cam_ground2cam=cam_extrinsics,
-                vc_ground2cam=np.array(self.vc_config['vc_extrinsic']),
+                cam_ground2cam=np.linalg.inv(cam_extrinsics),
+                vc_ground2cam=np.linalg.inv(np.array(self.vc_config['vc_extrinsic'])),
             )
             
             H = sc.get_H(height=0)

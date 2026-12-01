@@ -13,11 +13,9 @@ dataset = "OpenLaneDataset"
 vc_config = dict(
     use_virtual_cam=True,
     vc_intrinsic=[
-        [
-            [2081.5212033927246, 0.0, 934.7111248349433],
-            [0.0, 2081.5212033927246, 646.3389987785433],
-            [0.0, 0.0, 1.0]
-        ]
+        [2081.5212033927246, 0.0, 934.7111248349433],
+        [0.0, 2081.5212033927246, 646.3389987785433],
+        [0.0, 0.0, 1.0]
     ],
     vc_extrinsic=[
         [-0.002122161262459438, 0.010697496358766389, 0.9999405282331697, 1.5441039498273286],
@@ -135,5 +133,5 @@ val_evaluator = dict(
     meter_per_pixel=meter_per_pixel,
     data_root=data_root,
     visualize=True,
-    vis_max_num=0,
+    vis_max_num=1500,
 )

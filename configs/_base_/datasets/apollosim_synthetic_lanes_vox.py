@@ -4,8 +4,8 @@ with read_base():
     from ..commons import *
 
 data_root = "./data/Apollo_Sim_3D_Lane_Release/"
-train_ann_path = "data_splits/rare_subset/train.json"
-val_ann_path = "data_splits/rare_subset/test.json"
+train_ann_path = "data_splits/standard/train.json"
+val_ann_path = "data_splits/standard/test.json"
 
 dataset = "ApolloSimDataset"
 
@@ -14,6 +14,9 @@ vc_config = dict(
     use_virtual_cam=True,
     vc_height=1.7860000133514404,      # same as BEVLaneDet
     vc_pitch=0.04325083977888603,
+    vc_intrinsic=[[2015., 0., 960.],
+                [0., 2015., 540.],
+                [0., 0., 1.]],
     vc_im_shape=(1920, 1080)           # todo: use consistent axes order
 )
 

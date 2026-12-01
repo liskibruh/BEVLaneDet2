@@ -1,5 +1,6 @@
 input_shape = (576, 1024)
 output_2d_shape = (144, 256)
+# feat_downscale = 32   # 16 for OpenLane, 32 for Apollo
 feat_downscale = 16
 
 base_height=1.786

@@ -89,7 +89,8 @@ class BEVLaneDet(BaseDetector):
         return feat
     
     def _forward(self, inputs):
-        img_s32 = self.extract_feat(inputs)[0]      # only last stage feature
+        img = inputs['img']
+        img_s32 = self.extract_feat(img)[0]      # only last stage feature
         img_s64 = self.down(img_s32)
         bev_32 = self.s32_view_transformer(img_s32)
         bev_64 = self.s64_view_transformer(img_s64)

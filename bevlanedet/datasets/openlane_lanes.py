@@ -117,11 +117,11 @@ class OpenLaneDataset(Dataset):
             segments_files = os.listdir(segment_pth)
             # segments_files = rng.shuffle(os.listdir(segment_pth))
             
-            # count = 0
+            count = 0
             for seg_file in tqdm(segments_files, desc=f"Loading JSONs from segment no. {i+1} [{segment}] ", unit="file", total=len(segments_files)):
                 
-                # if count >= 25:
-                #     break
+                if count >= 25:
+                    break
                 
                 file_pth = os.path.join(segment_pth, seg_file) if seg_file.endswith('.json') else 'invalid'
                 
@@ -136,7 +136,7 @@ class OpenLaneDataset(Dataset):
                     
                     data_infos.append(info_dict)
                 
-                # count += 1
+                count += 1
                     
         logger.info(f"Loaded annotations for total of {len(data_infos)} samples")
          

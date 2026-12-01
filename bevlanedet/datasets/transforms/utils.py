@@ -138,12 +138,13 @@ class StandardCamera:
         vc_height,
         vc_pitch,
         vc_im_shape,
+        vc_intrinsic,
         cam_im_shape,
         cam_K,
         cam_ground2cam,
         vc_ground2cam=None,
     ):
-        self.vc_K = cam_K
+        self.vc_K = np.array(vc_intrinsic)
         
         if vc_ground2cam is not None:
             self.vc_ground2cam = vc_ground2cam
