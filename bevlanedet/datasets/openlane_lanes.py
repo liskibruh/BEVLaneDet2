@@ -115,7 +115,7 @@ class OpenLaneDataset(Dataset):
         for i, segment in enumerate(segments):
             segment_pth = os.path.join(self.ann_dir, segment)
             segments_files = os.listdir(segment_pth)
-            # segments_files = rng.shuffle(os.listdir(segment_pth))
+            # rng.shuffle(os.listdir(segment_pth))
             
             count = 0
             for seg_file in tqdm(segments_files, desc=f"Loading JSONs from segment no. {i+1} [{segment}] ", unit="file", total=len(segments_files)):

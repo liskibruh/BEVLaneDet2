@@ -6,10 +6,6 @@ with read_base():
 model = dict(
     type="BEVLaneDet",
     # init_cfg=dict(type='Pretrained', checkpoint='path/to/bevlanedet_checkpoint.pth'),
-    init_cfg=[
-        dict(type='Kaiming', layer=['Conv2d', 'Linear'], mode='fan_out', nonlinearity='relu'),     # this also applies to FCTransform_ (the orig impl. does not apply it to this module)
-        dict(type='Constant', layer=['_BatchNorm', 'GroupNorm'], val=1, bias=0),
-    ],
     data_preprocessor=dict(
         type='CustomDataPreprocessor',
         # mean=[124.67  138.17 145.12]      # mean and std computed for Apollo
@@ -24,20 +20,19 @@ model = dict(
         depth=34,
         in_channels=3,
         num_stages=4,
-        # out_indices=(3,),  # only last stage features
         out_indices=(3,),  # only last stage features
         norm_eval=False,
         init_cfg=dict(type='Pretrained', checkpoint='torchvision://resnet34'),
     ),
     s32_view_transformer=dict(
         type="FCTransform_",
-        image_featmap_size=(512, input_shape[0]//32, input_shape[1]//32),
+        image_featmap_size=(512, input_shape[0]//feat_downscale, input_shape[1]//feat_downscale),
         space_featmap_size=(256, 25, 5),
         init_cfg=None
     ),
     s64_view_transformer=dict(
         type="FCTransform_",
-        image_featmap_size=(1024, input_shape[0]//64, input_shape[1]//64),
+        image_featmap_size=(1024, input_shape[0]//(feat_downscale*2), input_shape[1]//(feat_downscale*2)),
         space_featmap_size=(256, 25, 5),
         init_cfg=None
     ),

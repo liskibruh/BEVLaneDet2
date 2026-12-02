@@ -450,14 +450,14 @@ class GenerateOpenLaneTargets(BaseTransform):
         image_gt = np.zeros(image.shape[:2], np.uint8)
         
         camw2ego_extrinsics = np.array(results['extrinsic'])
-        matrix_camw2cam = np.array([
+        matrix_cam2camw = np.array([
             [0,  0,  1,  0],
             [-1, 0,  0,  0],
             [0, -1,  0,  0],
             [0,  0,  0,  1]
         ], dtype=float)
         
-        cam_extrinsics = camw2ego_extrinsics @ matrix_camw2cam
+        cam_extrinsics = camw2ego_extrinsics @ matrix_cam2camw
         
         R_vg = np.array([
             [0,  1, 0],
@@ -474,7 +474,7 @@ class GenerateOpenLaneTargets(BaseTransform):
         cam_extrinsics_persformer = copy.deepcopy(camw2ego_extrinsics)
         cam_extrinsics_persformer[:3, :3] = np.matmul(np.matmul(np.matmul(np.linalg.inv(R_vg), cam_extrinsics_persformer[:3, :3]), R_vg), R_gc)
         cam_extrinsics_persformer[0:2, 3] = 0.0
-        matrix_lane2persformer = cam_extrinsics_persformer @ np.linalg.inv(matrix_camw2cam)
+        matrix_lane2persformer = cam_extrinsics_persformer @ np.linalg.inv(matrix_cam2camw)
         cam_intrinsic = np.array(results['intrinsic'])
         
         matrix_ego2ipm = get_ground2ipm(
@@ -1150,6 +1150,8 @@ class Voxel_Generator(BaseTransform):
             + self.roi_x[0]
             + self.grid_res[0] / 2
         )
+        x_centers = torch.flip(x_centers, dims=[0])
+        
         y_centers = (
             torch.arange(self.num_grids_y) * self.grid_res[1]
             + self.roi_y[0]
@@ -1336,6 +1338,8 @@ class Voxel_Generator_Cont(BaseTransform):
             + self.roi_x[0]
             + self.grid_res[0] / 2
         )
+        x_centers = torch.flip(x_centers, dims=[0])
+        
         y_centers = (
             torch.arange(self.num_grids_y) * self.grid_res[1]
             + self.roi_y[0]

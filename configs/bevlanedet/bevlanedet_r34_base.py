@@ -4,10 +4,10 @@ with read_base():
     # from .._base_.datasets.apollosim_synthetic_lanes import *
     # from .._base_.datasets.apollosim_synthetic_lanes_vox import *
     from .._base_.datasets.openlane_vox import *
-    from .._base_.models.bevlanedet_r34 import *
+    # from .._base_.models.bevlanedet_r34 import *
     # from .._base_.models.bevlanedet_r34_vox import *
     # from .._base_.models.bevlanedet_r34_mod import *
-    # from .._base_.models.bevlanedet_r34_vox_upscale import *
+    from .._base_.models.bevlanedet_r34_vox_upscale import *
     from .._base_.schedulers.schedule_2x import *
     from .._base_.default_runtime import *
 
@@ -28,7 +28,7 @@ randomness = dict(
     deterministic=False     # Forces deterministic cuDNN execution algorithms
 )
 
-# load_from = r"C:\Users\oo_wa\Downloads\python_scripts\BEVLaneDet2\work_dirs_train\bevlanedet_temp\epoch_40.pth"
+load_from = r"C:\Users\oo_wa\Downloads\python_scripts\BEVLaneDet2\checkpoints2\bevlanedet_vox_r34_openlane_exp1_epoch50.pth"
 
 # val_cfg = None
 # val_evaluator = None

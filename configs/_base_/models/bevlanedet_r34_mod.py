@@ -6,10 +6,6 @@ with read_base():
 model = dict(
     type="BEVLaneDetMod",
     # init_cfg=dict(type='Pretrained', checkpoint='path/to/bevlanedet_checkpoint.pth'),
-    init_cfg=[
-        dict(type='Kaiming', layer=['Conv2d', 'Linear'], mode='fan_out', nonlinearity='relu'),     # this also applies to FCTransform_ (the orig impl. does not apply it to this module)
-        dict(type='Constant', layer=['_BatchNorm', 'GroupNorm'], val=1, bias=0),
-    ],
     data_preprocessor=dict(
         type='DetDataPreprocessor',
         # mean=[124.67  138.17 145.12]      # mean and std computed for Apollo

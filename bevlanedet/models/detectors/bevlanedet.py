@@ -831,8 +831,8 @@ class BEVLaneDetVoxUpscaled(BaseDetector):
         )
         img = img_16 + img_32
         
-        img_32_bev = self.ch_reduce(img)        
-        voxel_feats, voxel_mask = self.view_transformer(img_32_bev, vox_proj_idx, vox_valid_mask)
+        img_16_bev = self.ch_reduce(img)
+        voxel_feats, voxel_mask = self.view_transformer(img_16_bev, vox_proj_idx, vox_valid_mask)
         # B, C, Nx, Nz, Ny = voxel_feats.shape
         # bev_feats = masked_mean_height(voxel_feats, voxel_mask)
         

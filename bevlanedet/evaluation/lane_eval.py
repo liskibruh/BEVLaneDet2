@@ -597,7 +597,7 @@ class LaneEvalVis(BaseMetric):
             img = cv2.imread(img_path)
             img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
         else:
-            img = np.zeros((1080, 1920, 3), dtype=np.uint8)
+            raise FileNotFoundError(f"[{self.__class__.__name__}]: Image not found at {img_path}")
 
         H_vc = res['H_vc'].numpy()
         img = cv2.warpPerspective(img, H_vc, (img.shape[1], img.shape[0]))
