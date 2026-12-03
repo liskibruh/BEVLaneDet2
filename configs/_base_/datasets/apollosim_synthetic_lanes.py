@@ -14,6 +14,9 @@ vc_config = dict(
     use_virtual_cam=True,
     vc_height=1.7860000133514404,      # same as BEVLaneDet
     vc_pitch=0.04325083977888603,
+    vc_intrinsic=[[2015., 0., 960.],
+                [0., 2015., 540.],
+                [0., 0., 1.]],
     vc_im_shape=(1920, 1080)           # todo: use consistent axes order
 )
 
@@ -42,7 +45,7 @@ train_pipeline = [
         transforms=albu_train_transforms,
         keymap={'img': 'image'}
         ),
-    dict(type="PackLaneData")
+    dict(type="PackLaneDataVox")
     # todo: add normlization in data_preprocessor in model config
 ]
 
@@ -56,7 +59,7 @@ val_pipeline = [
         vc_config=vc_config
         ),
     dict(type="Resize", scale=(input_shape[1], input_shape[0]), keep_ratio=True),
-    dict(type="PackLaneData")
+    dict(type="PackLaneDataVox")
     # dict(type="RandomFlip", prob=0.5),
     
 ]
@@ -64,7 +67,7 @@ val_pipeline = [
 train_dataloader = dict(
     batch_size=4,
     num_workers=2,
-    shuffle=False,
+    shuffle=True,
     dataset=dict(
         type=dataset,
         data_root=data_root,
@@ -88,10 +91,13 @@ val_dataloader = dict(
 )
 
 val_evaluator = dict(
-    type="LaneEval",
-    post_conf=0.9,
+    type="LaneEvalVis",
+    post_conf=0.9,      # todo: try slightly lower post_conf
     post_emb_margin=6.0,
     post_min_cluster_size=15,
     x_range=x_range,
     meter_per_pixel=meter_per_pixel,
+    data_root=data_root,
+    visualize=False,
+    vis_max_num=50,
 )

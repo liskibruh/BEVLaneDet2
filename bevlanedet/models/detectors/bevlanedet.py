@@ -776,16 +776,6 @@ class BEVLaneDetVoxUpscaled(BaseDetector):
             )
         )
         
-        # self.downscale = ConvModule(
-        #     in_channels=512,
-        #     out_channels=bev_feat_ch,
-        #     kernel_size=3,
-        #     stride=2,
-        #     padding=1,
-        #     norm_cfg=dict(type='BN'),
-        #     act_cfg=dict(type='ReLU')
-        # )
-        
         # MODELS
         self.view_transformer = MODELS.build(view_transformer)
         self.fv_lane_head = MODELS.build(fv_lane_head)

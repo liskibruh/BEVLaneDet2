@@ -50,6 +50,17 @@ class LaneEval(BaseMetric):
         self.p_list =[]
         self.cnt_gt_list = []
         self.cnt_pred_list = []
+        
+    def reset_metrics(self):
+        self.laneline_x_error_close = []
+        self.laneline_x_error_far = []
+        self.laneline_z_error_close = []
+        self.laneline_z_error_far = []
+
+        self.r_list = []
+        self.p_list = []
+        self.cnt_gt_list = []
+        self.cnt_pred_list = []
     
     def process(self, data_batch, data_samples):
         for sample in data_samples:
@@ -276,9 +287,9 @@ class LaneEval(BaseMetric):
         return dict_res
     
     def compute_metrics(self, results):
-        
+        self.reset_metrics()
         for res in results:
-            self.bench_all(res['pred_lines'], res['gt_lines'])
+            self.bench_all(copy.deepcopy(res['pred_lines']), res['gt_lines'])
         
         return self.show()
 
@@ -337,7 +348,6 @@ class LaneEvalVis(BaseMetric):
         self.cnt_pred_list = []
     
     def process(self, data_batch, data_samples):
-        Ks, ground2cams = [], []
         for sample in data_samples:
             pred = (sample['bev_pred']['pred_seg'].detach().cpu().numpy(), sample['bev_pred']['pred_emb'].detach().cpu().numpy())
             pred_offset_y = sample['bev_pred']['pred_offset_y'][0][0].detach().cpu().numpy()

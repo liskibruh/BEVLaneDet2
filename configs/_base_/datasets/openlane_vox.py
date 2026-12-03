@@ -132,6 +132,6 @@ val_evaluator = dict(
     x_range=x_range,
     meter_per_pixel=meter_per_pixel,
     data_root=data_root,
-    visualize=True,
+    visualize=False,
     vis_max_num=1500,
 )
