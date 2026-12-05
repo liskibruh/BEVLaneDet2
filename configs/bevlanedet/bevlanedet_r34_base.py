@@ -28,11 +28,7 @@ randomness = dict(
     deterministic=False     # Forces deterministic cuDNN execution algorithms
 )
 
-# load_from = r"C:\Users\oo_wa\Downloads\python_scripts\BEVLaneDet2\checkpoints2\bevlanedet_vox_r34_openlane_exp1_epoch50.pth"
-
-# val_cfg = None
-# val_evaluator = None
-# val_dataloader = None
+# load_from = r"C:\Users\oo_wa\Downloads\python_scripts\BEVLaneDet2\checkpoints2\bevlanedet_vox_r34_apollo_rare_exp1_epoch50.pth"
 
 # test_cfg = None
 test_evaluator = val_evaluator

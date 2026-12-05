@@ -4,8 +4,8 @@ with read_base():
     from ..commons import *
 
 data_root = "./data/Apollo_Sim_3D_Lane_Release/"
-train_ann_path = "data_splits/standard/train.json"
-val_ann_path = "data_splits/standard/test.json"
+train_ann_path = "data_splits/illus_chg/train.json"
+val_ann_path = "data_splits/illus_chg/test.json"
 
 dataset = "ApolloSimDataset"
 
@@ -92,7 +92,7 @@ val_dataloader = dict(
 
 val_evaluator = dict(
     type="LaneEvalVis",
-    post_conf=0.9,      # todo: try slightly lower post_conf
+    post_conf=0.9,
     post_emb_margin=6.0,
     post_min_cluster_size=15,
     x_range=x_range,
