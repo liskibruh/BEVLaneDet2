@@ -251,6 +251,8 @@ class GenerateLaneTargets(BaseTransform):
             image = cv2.warpPerspective(image, H, self.vc_config.vc_im_shape)
             image_gt = cv2.warpPerspective(image_gt, H, self.vc_config.vc_im_shape)
             results['H_vc'] = H
+        else:
+            results['H_vc'] = np.eye(3)
         
         # debug
         # print(f"iamge_gt.shape: {image_gt.shape}")
@@ -572,6 +574,8 @@ class GenerateOpenLaneTargets(BaseTransform):
             image = cv2.warpPerspective(image, H, self.vc_config['vc_im_shape'])
             image_gt = cv2.warpPerspective(image_gt, H, self.vc_config['vc_im_shape'])
             results['H_vc'] = H
+        else:
+            results['H_vc'] = np.eye(3)
         
         # debug
         # debug_gt = {
